@@ -1522,8 +1522,10 @@
         border: 1px solid #d3e0e2;
         border-radius: 6px;
         font: inherit;
+        font-size: 12px;
       }
       .med-time-range input.has-selection {
+        font-size: 13px;
         font-weight: 700;
       }
       .follow-ups-field label {
@@ -1590,6 +1592,38 @@
         gap: 7px;
         align-items: center;
       }
+      .master-med-actions {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        white-space: nowrap;
+      }
+      .master-med-actions.is-editing {
+        display: grid;
+        grid-template-columns: 44px 26px;
+        grid-template-areas:
+          "use delete"
+          "save cancel";
+      }
+      .master-med-actions .master-use-action {
+        display: flex;
+        width: 44px;
+        min-width: 44px;
+        justify-content: center;
+        padding: 4px;
+      }
+      .master-use-action {
+        grid-area: use;
+      }
+      .master-edit-action {
+        grid-area: save;
+      }
+      .master-cancel-action {
+        grid-area: cancel;
+      }
+      .master-delete-action {
+        grid-area: delete;
+      }
       .master-med-row input {
         min-width: 0;
         width: 100%;
@@ -1609,6 +1643,23 @@
       }
       .master-med-row .btn {
         padding: 7px 9px;
+      }
+      .master-med-actions .btn {
+        display: grid;
+        width: 26px;
+        min-width: 26px;
+        height: 26px;
+        place-items: center;
+        padding: 4px;
+        line-height: 1;
+      }
+      .master-med-actions .btn[hidden] {
+        display: none;
+      }
+      .master-med-actions svg {
+        display: block;
+        width: 15px;
+        height: 15px;
       }
       @media (max-width: 540px) {
         .medrow {
@@ -1633,8 +1684,9 @@
         .master-med-row {
           grid-template-columns: minmax(0, 1fr) 100px;
         }
-        .master-med-row .btn {
+        .master-med-actions {
           grid-column: 1/-1;
+          justify-content: flex-end;
         }
       }
       @media print {
@@ -1974,16 +2026,9 @@
                   placeholder="Enter notes or follow-up instructions"
                 ></textarea>
               </div>
-              <p class="muted">
-                Prescription doses, route, frequency, duration, and quantity
-                must be entered and verified by the attending veterinarian.
-              </p>
             </div>
             <div id="medSchedule" class="schedule-print print-only"></div>
-            <div id="followUpsPrint" class="follow-ups-print print-only">
-              <strong>Notes/Follow ups:</strong>
-              <div id="followUpsPrintText"></div>
-            </div>
+            <div id="followUpsPrint" class="follow-ups-print print-only"><strong>Notes/Follow ups:</strong><div id="followUpsPrintText"></div></div>
             <div class="notice">
               Clinical safety: this app is a documentation template, not a
               dosing calculator. Verify each medicine, dose, route, frequency,
@@ -1995,8 +2040,8 @@
           <aside class="panel rightpanel">
             <h2>Medicine master list</h2>
             <p class="muted">
-              Edit medicine names and prices. Select Use to add a medicine to
-              the prescription.
+              Select Edit to change medicine names or prices. Select Use to add
+              a medicine to the prescription.
             </p>
             <div class="catalog">
               <input
@@ -2006,7 +2051,7 @@
               />
               <div id="catalogItems"></div>
               <p id="medMasterStatus" class="muted" aria-live="polite">
-                Edit a medicine or price; changes save in this browser.
+                Saved changes become the default medicine list in this browser.
               </p>
             </div>
             <div class="section">
@@ -2038,9 +2083,11 @@
       const DEFAULT_MEDS = [
         { name: "Activim+", price: 950 },
         { name: "Cotrimoxazole 40mg/8mg/ml", price: 250 },
+        { name: "Cotrimoxazole 240mg/5ml", price: 250 },
         { name: "Cotrimoxazole 480mg/5ml/", price: 400 },
         { name: "Cotrimoxazole 400mg/80mg/tab", price: 27 },
         { name: "Cotrimoxazole 800mg/160mg/tab", price: 40 },
+        { name: "Rowatinex", price: 45 },
         { name: "Metronidazole 25mg/ml", price: 250 },
         { name: "Metronidazole 30mg/ml", price: 320 },
         { name: "Intensive Diet", price: 180 },
@@ -2091,7 +2138,7 @@
         { name: "Multivitamins (Nutrich)", price: 100 },
         { name: "Bromhexine 8mg/tab", price: 10 },
         { name: "Bromhexine 8mcg/ml", price: 350 },
-        { name: "Salbutamol nebule", price: 35 },
+        { name: "Salbutamol nebule", price: 40 },
         { name: "Normal Saline Solution", price: 450 },
         { name: "Iron Aid syrup", price: 350 },
         { name: "Iron + B complex syrup", price: 380 },
@@ -2108,6 +2155,15 @@
         { name: "Multivitamins+Moringa (REMVIT+)", price: 400 },
         { name: "Tranexamic Acid 500mg/cap", price: 35 },
         { name: "Vethubclens", price: 400 },
+        { name: "E collar 1+", price: 400 },
+        { name: "E collar 1", price: 370 },
+        { name: "E collar 2+", price: 300 },
+        { name: "E collar 2", price: 280 },
+        { name: "E collar 3", price: 230 },
+        { name: "E collar 4", price: 230 },
+        { name: "E collar 5", price: 200 },
+        { name: "E collar 6", price: 200 },
+        { name: "E collar 7", price: 180 },
       ];
       const DEFAULT_NOTES = [
         "No Bath for 1-2 weeks",
@@ -2216,16 +2272,17 @@
       const printStyle = document.createElement("style");
       printStyle.textContent = `
         .sig-print { display: none !important; }
-        @page { size: A4 portrait; margin: 8mm; }
+        @page { size: A4 portrait; margin: 5mm; }
         @media print {
           .sig-control { display: none !important; }
           .sig-print { display: block !important; white-space: pre-wrap; }
           .med-total { display: none !important; }
-          body { font-size: 9px; line-height: 1.2; }
+          html, body { margin: 0; }
+          body { font-size: 9px; line-height: 1.25; }
           .wrap { width: 100%; max-width: none; padding: 0; }
           .layout { display: block; }
           .panel { border: 0; box-shadow: none; padding: 0; }
-          .clinic { padding-bottom: 5px; margin-bottom: 7px; }
+          .clinic { padding-bottom: 5px; margin-bottom: 6px; }
           .clinic .clinic-details h2 {
             font-family: var(
               --clinic-title-font,
@@ -2237,17 +2294,17 @@
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
-          .panel .referral-section-title { font-size: 35px !important; }
+          .panel .referral-section-title { font-size: 32px !important; }
           .clinic div { font-size: 8px; line-height: 1.15; }
-          .panel h2 { font-size: 12px; margin-bottom: 5px; }
+          .panel h2 { font-size: 12px; margin-bottom: 4px; }
           .grid { gap: 4px; }
           .field { gap: 1px; }
           .field label { font-size: 8px; }
           .field input, .field select, .field textarea {
             font-size: 9px;
-            line-height: 1.1;
+            line-height: 1.2;
             padding: 2px 0;
-            min-height: 16px;
+            min-height: 15px;
           }
           #species, #sex {
             appearance: none;
@@ -2275,9 +2332,9 @@
           .vet-print {
             white-space: pre-line;
             overflow-wrap: anywhere;
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 700;
-            line-height: 1.5;
+            line-height: 1.4;
           }
           .prescription-vet-selection .referral-vet-selected { display: none !important; }
           .notes-picker { display: none !important; }
@@ -2294,16 +2351,16 @@
             min-height: 16px;
             padding: 2px 0;
             border-bottom: 1px solid #aaa;
-            font-size: 9px;
-            line-height: 1.2;
+            font-size: 10px;
+            line-height: 1.3;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
           }
           #notesPrint, #diagnosisPrint, #medsGivenPrint {
-            font-size: 10px;
+            font-size: 11px;
           }
-          .section { margin-top: 8px; }
-          .medhead { font-size: 8px; padding-bottom: 2px; }
+          .section { margin-top: 6px; }
+          .medhead { font-size: 9px; padding-bottom: 2px; }
           .medhead, .medrow {
             grid-template-columns:
               minmax(42px, 0.65fr) minmax(90px, 1.15fr) minmax(150px, 2fr)
@@ -2312,60 +2369,69 @@
             align-items: start;
           }
           .medrow { padding: 2px 0; break-inside: avoid; page-break-inside: avoid; }
-          .medrow input { font-size: 9px; line-height: 1.15; padding: 2px !important; }
-          .medrow .drug { font-size: 10px; font-weight: 700; }
-          .medrow .medprice { font-size: 9px; padding: 2px 0; }
+          .medrow input { font-size: 10px; line-height: 1.15; padding: 2px !important; }
+          .medrow .drug { font-size: 11px; font-weight: 700; }
+          .medrow .medprice { font-size: 10px; padding: 2px 0; }
           .medrow .sig-print {
             min-width: 0;
-            font-size: 10px;
+            font-size: 11px;
             font-weight: 700;
-            line-height: 1.15;
+            line-height: 1.2;
             overflow-wrap: anywhere;
           }
           .medrow .med-time-range { display: block; min-width: 0; }
           .medrow .med-time-point { display: none !important; }
           .medrow .time-range-print {
             display: block !important;
-            font-size: 8px;
+            font-size: 10px;
             font-weight: 700;
-            line-height: 1.15;
+            line-height: 1.25;
             white-space: normal;
             overflow-wrap: anywhere;
           }
           .schedule-print {
-            margin-top: 8px;
+            margin-top: 6px;
             break-inside: avoid;
             page-break-inside: avoid;
           }
           .schedule-print h3 {
             margin: 0 0 3px;
-            font-size: 10px;
+            font-size: 9px;
             text-align: center;
           }
           .follow-ups-print {
             margin-top: 4px;
-            min-height: 16px;
-            padding: 2px 0;
+            margin-left: 0;
+            min-height: 10px;
+            padding: 0 0 1px 0;
             border-bottom: 1px solid #aaa;
             text-align: left;
-            font-size: 10px;
-            line-height: 1.2;
+            font-size: 11px;
+            line-height: 1.25;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
           }
           .follow-ups-print strong {
             display: block;
-            margin-bottom: 2px;
+            margin: 0;
             font-size: 12px;
+            line-height: 1;
             font-weight: 700;
             text-align: left;
+          }
+          #followUpsPrintText {
+            display: block;
+            margin: 0;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.25;
           }
           .schedule-table {
             width: 100%;
             table-layout: fixed;
             border-collapse: collapse;
             font-size: 7px;
-            line-height: 1.1;
+            line-height: 1.15;
           }
           .schedule-table th,
           .schedule-table td {
@@ -2401,7 +2467,7 @@
             print-color-adjust: exact;
           }
           .schedule-table tbody tr:not(.schedule-period) td:nth-child(-n + 2) {
-            font-size: 8px;
+            font-size: 9px;
             font-weight: 700;
           }
           .schedule-check {
@@ -2695,6 +2761,11 @@
                 !m ||
                 typeof m.name !== "string" ||
                 !m.name.trim() ||
+                (m.aliases !== undefined &&
+                  (!Array.isArray(m.aliases) ||
+                    m.aliases.some(
+                      (alias) => typeof alias !== "string" || !alias.trim(),
+                    ))) ||
                 !(
                   m.price === "" ||
                   (typeof m.price === "number" &&
@@ -2704,7 +2775,30 @@
             )
           )
             throw new Error("Saved medicine list has invalid data.");
-          MEDS = medicines;
+          const mergedMedicines = [...medicines];
+          const requestedMedicineNames = [
+            "Cotrimoxazole 240mg/5ml",
+            "Rowatinex",
+          ];
+          for (const requestedName of requestedMedicineNames) {
+            const defaultMedicine = DEFAULT_MEDS.find(
+              (medicine) =>
+                medicine.name.trim().toLowerCase() ===
+                requestedName.trim().toLowerCase(),
+            );
+            if (!defaultMedicine) continue;
+            const exists = mergedMedicines.some(
+              (medicine) =>
+                medicine.name.trim().toLowerCase() ===
+                defaultMedicine.name.trim().toLowerCase(),
+            );
+            if (!exists) mergedMedicines.push({ ...defaultMedicine });
+          }
+          MEDS = mergedMedicines;
+          localStorage.setItem(
+            "cosRxMedicineMaster",
+            JSON.stringify(MEDS),
+          );
         } catch (error) {
           $("medMasterStatus").textContent =
             "Unable to load saved medicine list: " + error.message;
@@ -2719,6 +2813,50 @@
           $("medMasterStatus").textContent =
             "Unable to save medicine master list: " + error.message;
         }
+      }
+      function findMasterMedicine(name) {
+        const normalized = name.trim().toLowerCase();
+        return MEDS.find(
+          (medicine) =>
+            medicine.name.trim().toLowerCase() === normalized ||
+            (Array.isArray(medicine.aliases) &&
+              medicine.aliases.some(
+                (alias) => alias.trim().toLowerCase() === normalized,
+              )),
+        );
+      }
+      function renameMasterMedicine(medicine, name) {
+        const previousName = medicine.name.trim();
+        if (previousName.toLowerCase() !== name.toLowerCase()) {
+          const aliases = Array.isArray(medicine.aliases)
+            ? medicine.aliases
+            : [];
+          if (
+            !aliases.some(
+              (alias) =>
+                alias.trim().toLowerCase() === previousName.toLowerCase(),
+            )
+          ) {
+            medicine.aliases = [...aliases, previousName];
+          }
+        }
+        medicine.name = name;
+      }
+      function createDefaultMedicineRow(name, index, sig = "") {
+        const medicine = findMasterMedicine(name);
+        return {
+          id: Date.now() + index + Math.random(),
+          name: medicine?.name ?? name,
+          price: medicine?.price ?? "",
+          sig,
+          qty: "1",
+          time1: "",
+          time1Period: "",
+          time2: "",
+          time2Period: "",
+          time3: "",
+          time3Period: "",
+        };
       }
       function init() {
         $("date").value = new Date().toISOString().slice(0, 10);
@@ -3708,131 +3846,51 @@
         }
         if (t === "CPV") {
           activePrescriptionPreset = t;
-          rows = CPV_DEFAULT_MEDICINES.map(({ name, directions }, index) => ({
-            id: Date.now() + index + Math.random(),
-            name,
-            price: MEDS.find((medicine) => medicine.name === name)?.price ?? "",
-            sig: directions,
-            qty: "1",
-            time1: "",
-            time1Period: "",
-            time2: "",
-            time2Period: "",
-            time3: "",
-            time3Period: "",
-          }));
+          rows = CPV_DEFAULT_MEDICINES.map(({ name, directions }, index) =>
+            createDefaultMedicineRow(name, index, directions),
+          );
           renderRows();
         } else if (t === "Gia") {
           activePrescriptionPreset = t;
-          rows = GIA_DEFAULT_MEDICINES.map((name, index) => ({
-            id: Date.now() + index + Math.random(),
-            name,
-            price: MEDS.find((medicine) => medicine.name === name)?.price ?? "",
-            sig: "",
-            qty: "1",
-            time1: "",
-            time1Period: "",
-            time2: "",
-            time2Period: "",
-            time3: "",
-            time3Period: "",
-          }));
+          rows = GIA_DEFAULT_MEDICINES.map((name, index) =>
+            createDefaultMedicineRow(name, index),
+          );
           renderRows();
         } else if (t === "Gia Activim+") {
           activePrescriptionPreset = t;
-          rows = GIA_ACTIVIM_DEFAULT_MEDICINES.map((name, index) => ({
-            id: Date.now() + index + Math.random(),
-            name,
-            price: MEDS.find((medicine) => medicine.name === name)?.price ?? "",
-            sig: "",
-            qty: "1",
-            time1: "",
-            time1Period: "",
-            time2: "",
-            time2Period: "",
-            time3: "",
-            time3Period: "",
-          }));
+          rows = GIA_ACTIVIM_DEFAULT_MEDICINES.map((name, index) =>
+            createDefaultMedicineRow(name, index),
+          );
           renderRows();
         } else if (t === "CPVGia") {
           activePrescriptionPreset = t;
-          rows = CPVGIA_DEFAULT_MEDICINES.map((name, index) => ({
-            id: Date.now() + index + Math.random(),
-            name,
-            price: MEDS.find((medicine) => medicine.name === name)?.price ?? "",
-            sig: "",
-            qty: "1",
-            time1: "",
-            time1Period: "",
-            time2: "",
-            time2Period: "",
-            time3: "",
-            time3Period: "",
-          }));
+          rows = CPVGIA_DEFAULT_MEDICINES.map((name, index) =>
+            createDefaultMedicineRow(name, index),
+          );
           renderRows();
         } else if (t === "CPVGia-Activim") {
           activePrescriptionPreset = t;
-          rows = CPVGIA_ACTIVIM_DEFAULT_MEDICINES.map((name, index) => ({
-            id: Date.now() + index + Math.random(),
-            name,
-            price: MEDS.find((medicine) => medicine.name === name)?.price ?? "",
-            sig: "",
-            qty: "1",
-            time1: "",
-            time1Period: "",
-            time2: "",
-            time2Period: "",
-            time3: "",
-            time3Period: "",
-          }));
+          rows = CPVGIA_ACTIVIM_DEFAULT_MEDICINES.map((name, index) =>
+            createDefaultMedicineRow(name, index),
+          );
           renderRows();
         } else if (t === "Distemper") {
           activePrescriptionPreset = t;
-          rows = DISTEMPER_DEFAULT_MEDICINES.map((name, index) => ({
-            id: Date.now() + index + Math.random(),
-            name,
-            price: MEDS.find((medicine) => medicine.name === name)?.price ?? "",
-            sig: "",
-            qty: "1",
-            time1: "",
-            time1Period: "",
-            time2: "",
-            time2Period: "",
-            time3: "",
-            time3Period: "",
-          }));
+          rows = DISTEMPER_DEFAULT_MEDICINES.map((name, index) =>
+            createDefaultMedicineRow(name, index),
+          );
           renderRows();
         } else if (t === "BP-HAE") {
           activePrescriptionPreset = t;
-          rows = BP_HAE_DEFAULT_MEDICINES.map((name, index) => ({
-            id: Date.now() + index + Math.random(),
-            name,
-            price: MEDS.find((medicine) => medicine.name === name)?.price ?? "",
-            sig: "",
-            qty: "1",
-            time1: "",
-            time1Period: "",
-            time2: "",
-            time2Period: "",
-            time3: "",
-            time3Period: "",
-          }));
+          rows = BP_HAE_DEFAULT_MEDICINES.map((name, index) =>
+            createDefaultMedicineRow(name, index),
+          );
           renderRows();
         } else if (t === "BP-B") {
           activePrescriptionPreset = t;
-          rows = BP_B_DEFAULT_MEDICINES.map((name, index) => ({
-            id: Date.now() + index + Math.random(),
-            name,
-            price: MEDS.find((medicine) => medicine.name === name)?.price ?? "",
-            sig: "",
-            qty: "1",
-            time1: "",
-            time1Period: "",
-            time2: "",
-            time2Period: "",
-            time3: "",
-            time3Period: "",
-          }));
+          rows = BP_B_DEFAULT_MEDICINES.map((name, index) =>
+            createDefaultMedicineRow(name, index),
+          );
           renderRows();
         }
         activeTab = t;
@@ -4109,20 +4167,47 @@
             printSig.textContent = editor.value;
             if (editor.value !== select.value) select.value = "";
           });
+          let masterMedicine = findMasterMedicine(r.name);
+          const updateMedicineRow = () => {
+            d.querySelector(".medprice").textContent =
+              r.price !== "" ? "₱" + Number(r.price).toLocaleString() : "";
+            updateMedTotal();
+            updateMedicationSchedule();
+          };
           ins[0].addEventListener("input", () => {
             r.name = ins[0].value;
-            const medicine = MEDS.find(
-              (item) => item.name.toLowerCase() === r.name.trim().toLowerCase(),
-            );
+            const medicine = findMasterMedicine(r.name);
+            if (!masterMedicine && medicine) masterMedicine = medicine;
             r.price = medicine?.price ?? "";
             if (medicine && !r.qty) {
               r.qty = "1";
               ins[1].value = r.qty;
             }
-            d.querySelector(".medprice").textContent =
-              r.price !== "" ? "₱" + Number(r.price).toLocaleString() : "";
-            updateMedTotal();
-            updateMedicationSchedule();
+            updateMedicineRow();
+          });
+          ins[0].addEventListener("change", () => {
+            const name = ins[0].value.trim();
+            if (!name) return;
+            const matchingMedicine = findMasterMedicine(name);
+            if (matchingMedicine && matchingMedicine !== masterMedicine) {
+              masterMedicine = matchingMedicine;
+              r.name = matchingMedicine.name;
+              ins[0].value = matchingMedicine.name;
+              r.price = matchingMedicine.price;
+            } else if (masterMedicine && name !== masterMedicine.name) {
+              renameMasterMedicine(masterMedicine, name);
+              r.name = name;
+              r.price = masterMedicine.price;
+              saveMedicineMaster();
+              renderCatalog();
+            } else {
+              return;
+            }
+            if (!r.qty) {
+              r.qty = "1";
+              ins[1].value = r.qty;
+            }
+            updateMedicineRow();
           });
           ins[1].addEventListener("input", () => {
             r.qty = ins[1].value;
@@ -4289,6 +4374,35 @@
         const q = $("medSearch").value.toLowerCase();
         const root = $("catalogItems");
         const suggestions = $("medicineSuggestions");
+        const actionIcons = {
+          edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z",
+          save: "M5 12l4 4L19 6",
+          cancel: "M18 6 6 18M6 6l12 12",
+          delete:
+            "M3 6h18M8 6V4h8v2m-10 0 1 14h10l1-14M10 10v6m4-6v6",
+        };
+        const setActionIcon = (button, label, pathData) => {
+          button.setAttribute("aria-label", label);
+          button.title = label;
+          const icon = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "svg",
+          );
+          icon.setAttribute("viewBox", "0 0 24 24");
+          icon.setAttribute("fill", "none");
+          icon.setAttribute("aria-hidden", "true");
+          const path = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "path",
+          );
+          path.setAttribute("d", pathData);
+          path.setAttribute("stroke", "currentColor");
+          path.setAttribute("stroke-width", "2");
+          path.setAttribute("stroke-linecap", "round");
+          path.setAttribute("stroke-linejoin", "round");
+          icon.appendChild(path);
+          button.replaceChildren(icon);
+        };
         suggestions.replaceChildren();
         MEDS.forEach((medicine) => {
           const option = document.createElement("option");
@@ -4300,10 +4414,10 @@
           if (!m.name.toLowerCase().includes(q)) return;
           const row = document.createElement("div");
           row.className = "meditem master-med-row";
-          row.style.gridTemplateColumns = "minmax(0,1fr) 116px auto auto";
           const name = document.createElement("input");
           name.type = "text";
           name.value = m.name;
+          name.readOnly = true;
           name.setAttribute("aria-label", "Medicine name");
           name.required = true;
           const priceWrap = document.createElement("label");
@@ -4314,42 +4428,86 @@
           price.min = "0";
           price.step = "0.01";
           price.value = m.price;
+          price.readOnly = true;
           price.setAttribute("aria-label", "Medicine price");
           priceWrap.appendChild(price);
           const use = document.createElement("button");
-          use.className = "btn";
+          use.className = "btn master-use-action";
           use.type = "button";
           use.textContent = "Use";
+          const edit = document.createElement("button");
+          edit.className = "btn master-edit-action";
+          edit.type = "button";
+          setActionIcon(edit, "Edit " + m.name, actionIcons.edit);
+          const cancel = document.createElement("button");
+          cancel.className = "btn master-cancel-action";
+          cancel.type = "button";
+          setActionIcon(cancel, "Cancel editing " + m.name, actionIcons.cancel);
+          cancel.hidden = true;
           const remove = document.createElement("button");
-          remove.className = "btn";
+          remove.className = "btn master-delete-action";
           remove.type = "button";
-          remove.textContent = "Delete";
-          remove.setAttribute("aria-label", "Delete " + m.name);
-          name.addEventListener("change", () => {
+          setActionIcon(remove, "Delete " + m.name, actionIcons.delete);
+          const actions = document.createElement("div");
+          actions.className = "master-med-actions";
+          actions.append(use, edit, cancel, remove);
+          edit.addEventListener("click", () => {
+            if (name.readOnly) {
+              name.readOnly = false;
+              price.readOnly = false;
+              setActionIcon(edit, "Save " + m.name, actionIcons.save);
+              cancel.hidden = false;
+              actions.classList.add("is-editing");
+              name.focus();
+              return;
+            }
             const value = name.value.trim();
             if (!value) {
-              name.value = m.name;
+              name.focus();
               $("medMasterStatus").textContent =
                 "Medicine name cannot be empty.";
               return;
             }
-            m.name = value;
-            saveMedicineMaster();
-          });
-          price.addEventListener("change", () => {
+            const duplicate = MEDS.find(
+              (medicine) =>
+                medicine !== m &&
+                (medicine.name.toLowerCase() === value.toLowerCase() ||
+                  (Array.isArray(medicine.aliases) &&
+                    medicine.aliases.some(
+                      (alias) =>
+                        alias.trim().toLowerCase() === value.toLowerCase(),
+                    ))),
+            );
+            if (duplicate) {
+              name.focus();
+              $("medMasterStatus").textContent =
+                "That medicine is already in the master list.";
+              return;
+            }
+            const priceValue = price.value;
             if (
-              price.value === "" ||
-              !Number.isFinite(Number(price.value)) ||
-              Number(price.value) < 0
+              priceValue !== "" &&
+              (!Number.isFinite(Number(priceValue)) || Number(priceValue) < 0)
             ) {
-              price.value = m.price;
+              price.focus();
               $("medMasterStatus").textContent =
                 "Enter a valid price of zero or more.";
               return;
             }
-            m.price = Number(price.value);
+            renameMasterMedicine(m, value);
+            m.price = priceValue === "" ? "" : Number(priceValue);
+            const updatedRows = rows.filter(
+              (row) => findMasterMedicine(row.name) === m,
+            );
+            updatedRows.forEach((row) => {
+              row.name = m.name;
+              row.price = m.price;
+            });
             saveMedicineMaster();
+            renderCatalog();
+            if (updatedRows.length) renderRows();
           });
+          cancel.addEventListener("click", () => renderCatalog());
           use.addEventListener("click", () => addFromCatalog(i));
           remove.addEventListener("click", () => {
             if (
@@ -4360,7 +4518,7 @@
             saveMedicineMaster();
             renderCatalog();
           });
-          row.append(name, priceWrap, use, remove);
+          row.append(name, priceWrap, actions);
           root.appendChild(row);
         });
       }
@@ -5732,7 +5890,8 @@
             );
             confinementPanel.classList.toggle(
               "has-selected",
-              imagingState.modalities.confinement,
+              imagingState.modalities.confinement ||
+                Boolean(imagingState.medicalNotes.trim()),
             );
           };
           const renderImagingPanel = () => {
@@ -6141,6 +6300,7 @@
                 const updateMedicalNotesPrint = () => {
                   medicalNotesPrintText.textContent = imagingState.medicalNotes;
                   medicalNotesPrint.hidden = !imagingState.medicalNotes.trim();
+                  updateImagingPanelClasses();
                 };
                 updateMedicalNotesPrint();
                 medicalNotesPrint.appendChild(medicalNotesPrintText);
@@ -6154,8 +6314,7 @@
                   medicalNotesInput,
                   medicalNotesPrint,
                 );
-                modalityPanel.appendChild(medicalNotes);
-                confinementPanel.appendChild(modalityPanel);
+                confinementPanel.append(modalityPanel, medicalNotes);
               } else {
                 imagingPanel.appendChild(modalityPanel);
               }
