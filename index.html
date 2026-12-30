@@ -3989,7 +3989,7 @@
         const hour = Number(match[1]);
         if (hour < 1 || hour > 12) return;
         const minutePrefix = match[2] || "";
-        const periods = hour === 12 ? ["AM", "PM", "NN"] : ["AM", "PM"];
+        const periods = hour === 12 ? ["PM", "AM", "NN"] : ["PM", "AM"];
         periods.forEach((period) => {
           ["00", "30"].forEach((minute) => {
             if (!minute.startsWith(minutePrefix)) return;
@@ -4009,7 +4009,7 @@
           const timeControls = Array.from(
             { length: 3 },
             (_, i) =>
-              `<div class="med-time-point"><input class="med-time" type="text" list="medTimeSuggestions" aria-label="Medication time ${i + 1}" placeholder="e.g. 8:00"><select class="time-period" aria-label="Medication time ${i + 1} period"><option value="">AM/PM/NN</option><option value="AM">AM</option><option value="PM">PM</option><option value="NN">NN</option></select></div>`,
+              `<div class="med-time-point"><input class="med-time" type="text" list="medTimeSuggestions" aria-label="Medication time ${i + 1}" placeholder="e.g. 8:00"><select class="time-period" aria-label="Medication time ${i + 1} period"><option value="">PM/AM/NN</option><option value="PM">PM</option><option value="AM">AM</option><option value="NN">NN</option></select></div>`,
           ).join("");
           d.innerHTML = `<span class="medprice">${r.price !== "" && r.price != null ? "&#8369;" + Number(r.price).toLocaleString() : ""}</span><input class="drug" aria-label="Medicine" placeholder="Type to find a medicine" list="medicineSuggestions" autocomplete="off"><div class="sig-control"><select class="sig-select" aria-label="Choose a direction preset"></select><textarea class="sig" aria-label="Editable Sig / Directions" placeholder="Select a preset or enter directions; edit dose and duration here"></textarea></div><span class="sig-print print-only"></span><input aria-label="Quantity" placeholder="Qty"><div class="med-time-range">${timeControls}<span class="time-range-print print-only"></span></div><div class="med-actions"><button class="btn med-drag-handle" type="button" draggable="true" title="Drag to reorder; use arrow keys to move" aria-keyshortcuts="ArrowUp ArrowDown"></button><button class="del" type="button" title="Remove medicine" aria-label="Remove medicine">×</button><button class="btn med-add" type="button" title="Add another medicine">＋ Add</button></div>`;
           const dragHandle = d.querySelector(".med-drag-handle");
@@ -4316,7 +4316,7 @@
           dayNumbers.appendChild(cell);
         });
         const body = table.createTBody();
-        ["PM", "NN", "AM", "UNSCHEDULED"].forEach((period) => {
+        ["PM", "AM", "NN", "UNSCHEDULED"].forEach((period) => {
           const group = entries
             .filter((entry) => entry.period === period)
             .sort((a, b) => a.minutes - b.minutes);
